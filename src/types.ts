@@ -65,6 +65,7 @@ export interface LineItem {
   item: string;
   priceName: string;
   status: string;
+  batchNumber?: string | null;
 }
 export interface BillInvoice {
   uuid: string;

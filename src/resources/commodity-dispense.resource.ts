@@ -14,6 +14,8 @@ export interface CommodityDispense {
   quantity: number | null;
   quantityUnits?: { uuid: string; display: string } | null;
   billReference?: string | null;
+  /** The Odoo lot the quantity is taken from; Odoo stock moves on hand-over. */
+  batchNumber?: string | null;
   dateDispensed?: string | null;
   comment?: string | null;
   voided: boolean;
@@ -25,6 +27,7 @@ export interface NewDispense {
   quantity?: number;
   quantityUnits?: string;
   statusReason?: string;
+  batchNumber?: string;
   dispenser: string;
   location: string;
   comment?: string;
@@ -32,7 +35,7 @@ export interface NewDispense {
 
 const dispenseUrl = `${restBaseUrl}/commoditydispense`;
 const representation =
-  'custom:(uuid,status,quantity,quantityUnits:(uuid,display),billReference,dateDispensed,comment,voided)';
+  'custom:(uuid,status,quantity,quantityUnits:(uuid,display),billReference,batchNumber,dateDispensed,comment,voided)';
 
 export function useOrderDispenses(orderUuid: string | undefined) {
   const url = orderUuid ? `${dispenseUrl}?order=${orderUuid}&v=${representation}` : null;

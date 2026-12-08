@@ -1,4 +1,4 @@
-import { computeBillStatus, isBillCleared } from './order-bill-status';
+import { computeBillStatus, computeOdooBillStatus, isBillCleared } from './order-bill-status';
 import { type OrderBillResponse, type PreauthRequest } from './bill.types';
 import { type BillInvoice } from '../types';
 
@@ -68,5 +68,24 @@ describe('isBillCleared', () => {
     expect(isBillCleared('PENDING')).toBe(false);
     expect(isBillCleared('BLANK')).toBe(false);
     expect(isBillCleared('NEEDS PREAUTHORIZATION')).toBe(false);
+  });
+});
+
+describe('computeOdooBillStatus', () => {
+  const odooBills = {
+    orders: [
+      { order_lines: [{ openmrs_order_id: 'order-1', billing_status: 'to invoice' }] },
+      { order_lines: [{ openmrs_order_id: 'order-2', billing_status: 'paid' }] },
+    ],
+  };
+
+  it('finds the order line on any of the patient sale orders', () => {
+    expect(computeOdooBillStatus(odooBills, 'order-1')).toBe('PENDING');
+    expect(computeOdooBillStatus(odooBills, 'order-2')).toBe('PAID');
+  });
+
+  it('is BLANK when no sale order has a line for the order', () => {
+    expect(computeOdooBillStatus(odooBills, 'order-3')).toBe('BLANK');
+    expect(computeOdooBillStatus(undefined, 'order-1')).toBe('BLANK');
   });
 });
