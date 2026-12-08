@@ -31,10 +31,12 @@ interface DispenseMedicalSupplyActionsProps {
 
 /**
  * Dispensing for a picked-up order, one dispense per order:
- * 1. Dispense: choose the quantity; saved as a PENDING dispense that reserves it.
+ * 1. Dispense: choose the quantity and, for a commodity stocked in Odoo, the batch; saved as a
+ *    PENDING dispense that reserves it.
  * 2. Bill that quantity (the order's bill line is linked to the dispense as its bill reference).
  * 3. Hand over once the bill is cleared: prepaid modes need the line PAID, others follow the
  *    claim and pre-authorization status. Any undispensed remainder is then declined, closing the order.
+ *    Completing the dispense is what moves Odoo stock: the EIP picks it up from commodity_dispense.
  */
 const DispenseMedicalSupplyActions: React.FC<DispenseMedicalSupplyActionsProps> = ({
   order,
@@ -62,13 +64,16 @@ const DispenseMedicalSupplyActions: React.FC<DispenseMedicalSupplyActionsProps> 
   const pending = dispenses.find((dispense) => dispense.status === 'PENDING');
 
   const launchBillWorkspace = useCallback(
-    (quantity: number) => {
+    (quantity: number, batchNumber?: string) => {
       launchWorkspace2('create-order-bill-form-workspace', {
         workspaceTitle: t('createOrderBill', 'Create order bill form'),
         order,
         quantity,
         serviceTypeUuid: commodity?.billableServiceTypeUuid,
         servicePointName: commodity?.servicePointName,
+        // The bill form records the batch on the bill line for stock-tracked items.
+        inventoryProductUuid: commodity?.stockTracked ? order.concept?.uuid : undefined,
+        batchNumber,
         mutated,
       });
     },
@@ -196,6 +201,8 @@ const DispenseMedicalSupplyActions: React.FC<DispenseMedicalSupplyActionsProps> 
   const units = pending.quantityUnits?.display ?? order.quantityUnits?.display ?? '';
   const cleared = Boolean(pending.billReference) && isBillCleared(billStatus);
   const hint = cleared ? t('readyToHandOver', 'Ready to hand over.') : handOverHint(t, billStatus, pending, orderBill);
+  const batchMismatch =
+    Boolean(pending.batchNumber && lineItem?.batchNumber) && pending.batchNumber !== lineItem.batchNumber;
 
   return (
     <div className={styles.dispensePanel}>
@@ -206,8 +213,17 @@ const DispenseMedicalSupplyActions: React.FC<DispenseMedicalSupplyActionsProps> 
         <span>
           {t('dispensingQuantity', 'Dispensing {{quantity}} {{units}}', { quantity: pending.quantity, units })}
         </span>
+        {pending.batchNumber && <span>{t('fromBatch', 'from batch {{batch}}', { batch: pending.batchNumber })}</span>}
       </div>
       {hint && <p className={styles.dispenseHint}>{hint}</p>}
+      {batchMismatch && (
+        <p className={styles.dispenseHint}>
+          {t('billBatchMismatch', 'The bill line is for batch {{billed}}, but this dispense takes from {{batch}}.', {
+            billed: lineItem.batchNumber,
+            batch: pending.batchNumber,
+          })}
+        </p>
+      )}
       <div className={styles.dispenseButtons}>
         <Button className={styles.actionButton} size="sm" kind="ghost" disabled={isSubmitting} onClick={cancelDispense}>
           {t('cancelDispense', 'Cancel dispense')}
@@ -219,7 +235,7 @@ const DispenseMedicalSupplyActions: React.FC<DispenseMedicalSupplyActionsProps> 
             order,
             billStatus,
             isLoading: isLoadingBill,
-            launchBillWorkspace: () => launchBillWorkspace(Number(pending.quantity)),
+            launchBillWorkspace: () => launchBillWorkspace(Number(pending.quantity), pending.batchNumber ?? undefined),
           }}
         />
         <Button

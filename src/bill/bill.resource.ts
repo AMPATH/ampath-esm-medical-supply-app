@@ -5,7 +5,7 @@ import { useCallback } from 'react';
 import { type PreauthPreviewResponse, type OrderBillResponse } from './bill.types';
 
 export const useBills = (patientUuid: string = '', billStatus: string = 'PENDING') => {
-  const url = `${restBaseUrl}/billing/bill?patientUuid=${patientUuid}&v=custom:(uuid,patient:(uuid),lineItems:(uuid,billableService,quantity,price,item,priceName,status),status)`;
+  const url = `${restBaseUrl}/billing/bill?patientUuid=${patientUuid}&v=custom:(uuid,patient:(uuid),lineItems:(uuid,billableService,quantity,price,item,priceName,status,batchNumber),status)`;
 
   const {
     data,
@@ -73,19 +73,19 @@ export function useInvalidateOrderBill(orderNumber: string) {
   }, [orderNumber, hieBaseUrl]);
 }
 
+export interface OdooPatientBilling {
+  orders: Array<{
+    order_lines: Array<{
+      billing_status: string;
+      openmrs_order_id: string;
+    }>;
+  }>;
+}
+
 export const useOdooBills = (patientUuid: string, enableOdooBilling: boolean = false) => {
   const url = enableOdooBilling ? `etl/odoo/billing/patient/${patientUuid}` : null;
 
-  const { data, error, isLoading } = useSWR<{
-    data: {
-      orders: Array<{
-        order_lines: Array<{
-          billing_status: string;
-          openmrs_order_id: string;
-        }>;
-      }>;
-    };
-  }>(url, openmrsFetch);
+  const { data, error, isLoading } = useSWR<{ data: OdooPatientBilling }>(url, openmrsFetch);
 
   const results = data?.data;
 

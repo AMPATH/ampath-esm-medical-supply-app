@@ -2,7 +2,13 @@ import { useConfig } from '@openmrs/esm-framework';
 import { useCallback, useMemo } from 'react';
 import { type Config } from '../config-schema';
 import { type BillInvoice, type BillStatus, type LineItem, type Order } from '../types';
-import { useInvalidateBills, useInvalidateOrderBill, useOdooBills, useOrderBill } from './bill.resource';
+import {
+  type OdooPatientBilling,
+  useInvalidateBills,
+  useInvalidateOrderBill,
+  useOdooBills,
+  useOrderBill,
+} from './bill.resource';
 import { type OrderBillResponse, type PreauthRequest } from './bill.types';
 
 interface BillStatusInputs {
@@ -52,6 +58,20 @@ export function computeBillStatus({ orderBill, bills, preauthRequests, blockedPa
   }
 }
 
+/**
+ * The status of an order's Odoo sale order line. A patient has one sale order per visit, so the
+ * line is looked up across all of them.
+ */
+export function computeOdooBillStatus(odooBills: OdooPatientBilling | undefined, orderUuid: string): BillStatus {
+  const line = odooBills?.orders
+    ?.flatMap((saleOrder) => saleOrder.order_lines ?? [])
+    .find((orderLine) => orderLine.openmrs_order_id === orderUuid);
+  if (!line) {
+    return 'BLANK';
+  }
+  return line.billing_status?.toUpperCase() === 'PAID' ? 'PAID' : 'PENDING';
+}
+
 /** Bill statuses that clear an order for hand-over to the patient. */
 export function isBillCleared(status: BillStatus) {
   return status === 'PAID' || status === 'POSTED';
@@ -79,11 +99,7 @@ export function useOrderBillStatus(
 
   const { status, lineItem } = useMemo(() => {
     if (enableOdooBilling) {
-      const line = odooBills?.orders?.[0]?.order_lines?.find((o) => o.openmrs_order_id === order?.uuid);
-      if (!line) {
-        return { status: 'BLANK' as BillStatus };
-      }
-      return { status: (line.billing_status.toUpperCase() === 'PAID' ? 'PAID' : 'PENDING') as BillStatus };
+      return { status: computeOdooBillStatus(odooBills, order?.uuid) };
     }
     if (isLoading) {
       return { status: 'BLANK' as BillStatus };

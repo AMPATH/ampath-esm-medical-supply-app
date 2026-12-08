@@ -15,6 +15,12 @@ export const configSchema = {
         _description: 'Billable service type offered when billing a dispense',
       },
       servicePointName: { _type: Type.String, _description: 'Service point name passed to the bill form' },
+      stockTracked: {
+        _type: Type.Boolean,
+        _default: false,
+        _description:
+          'Whether the commodity is stocked in Odoo. If true, the dispenser picks the batch (Odoo lot) to dispense from, and hand-over takes that quantity out of Odoo stock. The order concept must be an Odoo storable product.',
+      },
     },
     _default: [
       {
@@ -23,6 +29,7 @@ export const configSchema = {
         orderTypeUuid: '58ea528c-8f62-45f0-86a2-f7d1327b8c56',
         billableServiceTypeUuid: '1d11e8f7-2bd0-44b7-973a-a46a86cde97d',
         servicePointName: 'MEDICAL SUPPLY',
+        stockTracked: true,
       },
       {
         key: 'nutrition',
@@ -30,6 +37,7 @@ export const configSchema = {
         orderTypeUuid: 'a965e782-4aec-4d2a-bd29-4051dc132725',
         billableServiceTypeUuid: '385aa16d-3af8-4fc8-b490-f861bc1da684',
         servicePointName: 'NUTRITION',
+        stockTracked: true,
       },
     ],
   },
@@ -72,6 +80,7 @@ export interface Commodity {
   orderTypeUuid: string;
   billableServiceTypeUuid: string;
   servicePointName: string;
+  stockTracked?: boolean;
 }
 
 export type Config = {

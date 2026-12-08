@@ -42,6 +42,7 @@ jest.mock('../commodity', () => ({
     orderTypeUuid: 'nutrition-type',
     billableServiceTypeUuid: 'service-type',
     servicePointName: 'NUTRITION',
+    stockTracked: true,
   }),
 }));
 
@@ -59,6 +60,7 @@ const order = {
   display: 'STERILE GLOVES',
   quantity: 4,
   quantityUnits: { uuid: 'packets', display: 'PACKETS' },
+  concept: { uuid: 'gloves-concept' },
   patient: { uuid: 'patient-1' },
 } as unknown as Order;
 
@@ -237,6 +239,34 @@ describe('DispenseMedicalSupplyActions', () => {
       'create-order-bill-form-workspace',
       expect.objectContaining({ order, quantity: 3, serviceTypeUuid: 'service-type', servicePointName: 'NUTRITION' }),
     );
+  });
+
+  it('passes the batch and the Odoo product to the bill form, and shows the batch', async () => {
+    givenDispenses([pending({ quantity: 3, batchNumber: 'LOT-B' })]);
+    givenBill('BLANK');
+    render(<DispenseMedicalSupplyActions order={order} />);
+
+    // The test i18n mock returns the untranslated template.
+    expect(screen.getByText('from batch {{batch}}')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Generate bill' }));
+
+    expect(launchWorkspace2).toHaveBeenCalledWith(
+      'create-order-bill-form-workspace',
+      expect.objectContaining({ quantity: 3, batchNumber: 'LOT-B', inventoryProductUuid: 'gloves-concept' }),
+    );
+  });
+
+  it('warns when the bill line is for a different batch than the dispense', () => {
+    givenDispenses([pending({ batchNumber: 'LOT-B', billReference: 'line-1' })]);
+    givenBill('PENDING', { lineItem: { quantity: '4', batchNumber: 'LOT-B' } });
+    const { rerender } = render(<DispenseMedicalSupplyActions order={order} />);
+    expect(screen.queryByText(/The bill line is for batch/)).not.toBeInTheDocument();
+
+    givenBill('PENDING', { lineItem: { quantity: '4', batchNumber: 'LOT-A' } });
+    rerender(<DispenseMedicalSupplyActions order={order} />);
+    expect(
+      screen.getByText('The bill line is for batch {{billed}}, but this dispense takes from {{batch}}.'),
+    ).toBeInTheDocument();
   });
 
   it('voids the pending dispense on cancel', async () => {
